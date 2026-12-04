@@ -18,9 +18,14 @@ ROM_TB		   := rtl/rom/tb/wagc_rom_tb.sv
 TOP_TB         := rtl/top/tb/wagc_top_tb.sv
 
 BUILD_DIR      := ./build
+VAGC_PATH	   := ./virtualagc
+YUL_PATH	   := $(VAGC_PATH)/yaYUL
+YUL_EXE		   := $(YUL_PATH)/yaYUL
+YUL_BIN		   := $(BUILD_DIR)/wagc_program.agc.bin
+AGC_PROG	   := rtl/top/wagc_program.agc
 TOP_SIMV       := $(BUILD_DIR)/wagc_top_simv
 
-.PHONY: all alu_tb mad_tb ctrl_unit_tb ram_tb rom_tb tests compile_top
+.PHONY: all alu_tb mad_tb ctrl_unit_tb ram_tb rom_tb tests compile_top compile_asm
 
 all: tests
 
@@ -31,9 +36,19 @@ $(BUILD_DIR):
 $(TOP_SIMV): | $(BUILD_DIR)
 	$(VCS) -sverilog -full64 -debug_acc+all $(TOP_TB) $(ALL_SRCS) -o $(TOP_SIMV)
 
+$(YUL_EXE):
+	$(MAKE) -C $(VAGC_PATH) yaYUL
+
+$(YUL_BIN): $(YUL_EXE) | $(BUILD_DIR) # ensure that yaYUL (assembler) is compiled
+	$(YUL_EXE) $(AGC_PROG) > $(BUILD_DIR)/wagc_program.lst
+	mv rtl/top/wagc_program.agc.* $(BUILD_DIR)
+
 compile_top: $(TOP_SIMV)
+
+compile_asm: $(YUL_BIN)
 	
-top_tb: compile_top
+top_tb: compile_top compile_asm
+	python scripts/wagc_prog_gen.py $(YUL_BIN)
 	$(TOP_SIMV)
 
 top_tb_gui: compile_top

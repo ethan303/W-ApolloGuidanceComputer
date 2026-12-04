@@ -4,7 +4,7 @@ module wagc_top_tb;
     always #10 clk = ~clk;
 
     wagc_top #(
-        .PROGRAM_FILE("rtl/top/tb/wagc_test.hex"),
+        .PROGRAM_FILE("rtl/top/mem/wagc_prog.hex"),
         .RAM_TEST_FILE("rtl/ram/tb/wagc_ram_top_tb.hex"),
         .TOP_ROM_ADDR_WIDTH(16),
         .TOP_RAM_ADDR_WIDTH(11),
