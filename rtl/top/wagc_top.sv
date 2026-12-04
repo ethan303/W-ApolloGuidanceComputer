@@ -87,7 +87,7 @@ always @(posedge clk, negedge rst) begin // Do these only need to be written whe
         ALURes <= (write_alu_res) ? ALURes_next : ALURes;
         ZReg   <= (write_zreg)    ? ZReg_next : ZReg;
 
-        $display("ZReg WRITE -> 0x%H", ZReg_next);
+        //$display("ZReg WRITE -> 0x%H", ZReg_next);
     end 
 end
 

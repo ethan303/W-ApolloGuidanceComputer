@@ -19,6 +19,10 @@ module wagc_ctrl_unit (
 
 assign InsSrc = 0; // TIE LOW FOR NOW (ONLY EXECUTE FROM ROM)
 
+initial begin
+    $monitor("W-AGC -> EXTEND=%b", EXTEND);
+end
+
 typedef enum logic [1:0] {
     FETCH     = 2'b00,
     DECODE    = 2'b01,
@@ -39,7 +43,8 @@ typedef enum logic [2:0] {
 typedef enum logic [4:0] {
     ALU_OP_AD   = 5'b00000,
     ALU_OP_MASK = 5'b00001,
-    ALU_OP_NOP  = 5'b00010
+    ALU_OP_NOP  = 5'b00010,
+    ALU_OP_INCR = 5'b00011
 } alu_op_t;
 
 typedef enum logic [1:0] {
@@ -58,32 +63,46 @@ typedef struct {
     alu_op_t i_alu_opcode;
 } ins_execution_t;
 
+
+reg EXTEND;
+logic EXTEND_next;
+
 // Instruction list
 ins_execution_t curr_ins; // current instruction being executed
-                              // Opcode   WriteA  WriteQ  WriteIn  RegWDataSrc PCSrc   ALUOpcode
-ins_execution_t INS_AD_K   = '{OP_AD_K,    1'b1,  1'b0,   1'b0,    2'b01,       2'b00, ALU_OP_AD};
-ins_execution_t INS_MASK_K = '{OP_MASK_K,  1'b1,  1'b0,   1'b0,    2'b01,       2'b00, ALU_OP_MASK};
-ins_execution_t INS_TC_K   = '{OP_TC_K,    1'b0,  1'b1,   1'b0,    2'b00,       2'b10, ALU_OP_NOP};
-ins_execution_t INS_TCF_F  = '{OP_GROUP_1, 1'b0,  1'b0,   1'b0,    2'b00,       2'b10, ALU_OP_NOP};
-ins_execution_t INS_BZF_F  = '{OP_GROUP_B, 1'b0,  1'b0,   1'b0,    2'b00,       2'b00, ALU_OP_NOP};
+
+/* ------ BASIC INSTRUCTIONS ------ */
+                              // Opcode   WriteA  WriteQ  WriteIn  RegWDataSrc  PCSrc   ALUOpcode
+ins_execution_t INS_AD_K   = '{OP_AD_K,    1'b1,  1'b0,   1'b0,    2'b01,       2'b00,  ALU_OP_AD};
+ins_execution_t INS_MASK_K = '{OP_MASK_K,  1'b1,  1'b0,   1'b0,    2'b01,       2'b00,  ALU_OP_MASK};
+ins_execution_t INS_TC_K   = '{OP_TC_K,    1'b0,  1'b1,   1'b0,    2'b00,       2'b10,  ALU_OP_NOP};
+ins_execution_t INS_TCF_F  = '{OP_GROUP_1, 1'b0,  1'b0,   1'b0,    2'b00,       2'b10,  ALU_OP_NOP};
+ins_execution_t INS_BZF_F  = '{OP_GROUP_B, 1'b0,  1'b0,   1'b0,    2'b00,       2'b00,  ALU_OP_NOP};
+ins_execution_t INS_INCR_E = '{OP_GROUP_2, 1'b0,  1'b0,   1'b1,    2'b01,       2'b00,  ALU_OP_INCR};
+
+/* ------ EXTRACODE INSTRUCTIONS ------*/
+// ins_execution_t INS_SU_E   = '{};
+// ins_execution_t INS_ADS_E  = '{};
 
 multicycle_state_t c_wagc_state;
 multicycle_state_t n_wagc_state;
 always_ff @(posedge clk, negedge rst) begin
     if(!rst) begin // Async active-low reset
         c_wagc_state <= FETCH;
+        EXTEND       <= 1'b0;
     end else begin
+        EXTEND       <= EXTEND_next;
         c_wagc_state <= n_wagc_state;
     end
 end
 
 logic [2:0] opcode;
 logic [1:0] QC;
-logic EXTEND;
+
 assign opcode = IR_in[14:12]; // MSb is parity
 assign QC     = IR_in[11:10]; // used for respective instructions
 
 always_comb begin
+    
     n_wagc_state    = FETCH; // Prevent latches
     WriteA          = 1'b0;
     WriteQ          = 1'b0;
@@ -95,17 +114,24 @@ always_comb begin
     WriteIR         = 1'b0;
     WriteALURes     = 1'b0;
     WriteZReg       = 1'b0;
+    EXTEND_next     = 1'b0; // Override through EXTEND instruction
     effective_addr  = IR_in[11:0];
     RegWDataSrc     = 1'b0;
     case(opcode) // Opcode decoding
         OP_TC_K: begin // TCK
+            if(c_wagc_state == DECODE)
+                $display("W-AGC CTRL_UNIT -> DECODING TC_K");
             // Note: special cases of K = 3, 4, 6 are for interrupt handling
-            $display("DECODE -> OP_TC_K");
-            // TC 6 == EXTEND
+            // TC 6 == EXTEND instruction
+            if(effective_addr == 12'o6) begin
+                EXTEND_next = 1'b1;
+            end
             curr_ins = INS_TC_K;
         end
         OP_GROUP_1: begin // CCS, TCF
             if(QC != 2'b00) begin // Basic instruction case
+                if(c_wagc_state == DECODE)
+                    $display("W-AGC CTRL_UNIT -> DECODING TCF_F");
                 // TCF
                 curr_ins = INS_TCF_F;
             end else begin
@@ -114,19 +140,28 @@ always_comb begin
             end
         end
         OP_GROUP_2: begin
-
+            if(QC == 2'b10) begin // INCR_E
+                if(c_wagc_state == DECODE)
+                    $display("W-AGC CTRL_UNIT -> DECODING INCR_E");
+                curr_ins = INS_INCR_E;
+                effective_addr = {2'b00, IR_in[9:0]};
+            end
         end
         OP_AD_K: begin
-            $display("DECODE -> OP_AD_K");
+            if(c_wagc_state == DECODE)
+                $display("W-AGC CTRL_UNIT -> DECODING AD_K");
             curr_ins = INS_AD_K;
         end
         OP_MASK_K: begin
-            $display("DECODE -> OP_MASK_K");
+            if(c_wagc_state == DECODE)
+                $display("W-AGC CTRL_UNIT -> DECODING MASK_K");
             curr_ins = INS_MASK_K;
         end
 
         OP_GROUP_B: begin
             if(QC != 2'b00) begin // Basic instruction case
+                if(c_wagc_state == DECODE)
+                    $display("W-AGC CTRL_UNIT -> DECODING BZF_F");
                 // BZF
                 curr_ins = INS_BZF_F;
             end else begin // Extracode
@@ -150,7 +185,7 @@ always_comb begin
                 n_wagc_state = EXECUTE;
             end
             EXECUTE: begin // Decode and execute in the same stage
-                $display("Executing instruction with opcode -> %d", curr_ins.i_opcode);
+                //$display("Executing instruction with opcode -> %d", curr_ins.i_opcode);
                 if(effective_addr <= 12'o0061) begin
                     ALUSecOpSrc = SECOP_SRC_REGF;
                 end else if(effective_addr <= 12'o2000) begin

@@ -24,6 +24,7 @@ end
 
 always @ (posedge clk) begin
     if(EMemWrite) begin
+        $display("W-AGC -> Writing value 0x%H at RAM addr 0o%o", wdata, addr);
         erasable_mem[addr] <= wdata;
     end
     rdata <= erasable_mem[addr];

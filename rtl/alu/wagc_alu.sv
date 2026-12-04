@@ -9,7 +9,10 @@ module wagc_alu (
 // just implement using synthesized generated one
 typedef enum logic [4:0] {
     AD   = 5'b00000,
-    MASK = 5'b00001
+    MASK = 5'b00001,
+    NOP  = 5'b00010,
+    INCR = 5'b00011,
+    SU   = 5'b00100
 } alu_op_t;
 
 logic [16:0] temp_result;
@@ -28,6 +31,16 @@ always_comb begin
         end
         MASK: begin
             result = (A & SecOp);
+        end
+        NOP: begin
+            // nothing
+        end
+        INCR: begin
+            temp_result = {1'b0, 1'b1} + {1'b0, SecOp};
+            result = temp_result[15:0] + temp_result[16];
+        end
+        SU: begin
+            
         end
 
         default: begin /* NOP */ end
