@@ -60,12 +60,12 @@ typedef struct {
 
 // Instruction list
 ins_execution_t curr_ins; // current instruction being executed
-                              // Opcode   WriteA  WriteQ  WriteIn  RegWDataSrc PCSrc  ALUOpcode
+                              // Opcode   WriteA  WriteQ  WriteIn  RegWDataSrc PCSrc   ALUOpcode
 ins_execution_t INS_AD_K   = '{OP_AD_K,    1'b1,  1'b0,   1'b0,    2'b01,       2'b00, ALU_OP_AD};
 ins_execution_t INS_MASK_K = '{OP_MASK_K,  1'b1,  1'b0,   1'b0,    2'b01,       2'b00, ALU_OP_MASK};
 ins_execution_t INS_TC_K   = '{OP_TC_K,    1'b0,  1'b1,   1'b0,    2'b00,       2'b10, ALU_OP_NOP};
 ins_execution_t INS_TCF_F  = '{OP_GROUP_1, 1'b0,  1'b0,   1'b0,    2'b00,       2'b10, ALU_OP_NOP};
-ins_execution_t INS_BZF_F  = '{OP}
+ins_execution_t INS_BZF_F  = '{OP_GROUP_B, 1'b0,  1'b0,   1'b0,    2'b00,       2'b00, ALU_OP_NOP};
 
 multicycle_state_t c_wagc_state;
 multicycle_state_t n_wagc_state;
@@ -79,6 +79,7 @@ end
 
 logic [2:0] opcode;
 logic [1:0] QC;
+logic EXTEND;
 assign opcode = IR_in[14:12]; // MSb is parity
 assign QC     = IR_in[11:10]; // used for respective instructions
 
@@ -100,6 +101,7 @@ always_comb begin
         OP_TC_K: begin // TCK
             // Note: special cases of K = 3, 4, 6 are for interrupt handling
             $display("DECODE -> OP_TC_K");
+            // TC 6 == EXTEND
             curr_ins = INS_TC_K;
         end
         OP_GROUP_1: begin // CCS, TCF
@@ -127,7 +129,7 @@ always_comb begin
             if(QC != 2'b00) begin // Basic instruction case
                 // BZF
                 curr_ins = INS_BZF_F;
-            end else begin
+            end else begin // Extracode
                 // DV
             end
         end
