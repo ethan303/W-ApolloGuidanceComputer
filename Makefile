@@ -54,7 +54,9 @@ top_tb: compile_top compile_asm
 top_tb_gui: compile_top
 	$(TOP_SIMV) -gui &
 
-# Module Testbenches
+
+
+# Module Verification Testbenches
 tests: alu_tb mad_tb ctrl_unit_tb ram_tb rom_tb
 
 alu_tb:

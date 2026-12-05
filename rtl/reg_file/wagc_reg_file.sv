@@ -38,11 +38,11 @@ always_ff @(posedge clk, negedge rst) begin // Writes, Async active-low reset
             registers[RegAddr] <= wdata;
         end
         if(WriteA) begin
-            $display("W-AGC REG_FILE  -> A update = 0x%H", wdata);
+            //$display("W-AGC REG_FILE  -> A update = 0x%H", wdata);
             registers[A] <= wdata;
         end
         if(WriteQ) begin
-            $display("W-AGC REG_FILE  -> Q update = 0x%H", wdata);
+            //$display("W-AGC REG_FILE  -> Q update = 0x%H", wdata);
             registers[Q] <= wdata;
         end
     end

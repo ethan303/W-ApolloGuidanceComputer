@@ -35,9 +35,9 @@ typedef enum logic [2:0] {
     OP_GROUP_1 = 3'o1, // TC_F instruction if QC != 0 (CCS == 0, but not implementing currently)
     OP_GROUP_2 = 3'o2, // DAS, LXCH, INCR, ADS for QC=0, 1, ... respectively
     OP_AD_K    = 3'o6,
-    OP_MASK_K  = 3'o7,
+    OP_MASK_K  = 3'o7
 
-    OP_GROUP_B = 3'o13 // 0xB in hex opcode
+    //OP_GROUP_B = 3'o13 // 0xB in hex opcode
 } ins_opcode_t;
 
 typedef enum logic [4:0] {
@@ -76,8 +76,9 @@ ins_execution_t INS_AD_K   = '{OP_AD_K,    1'b1,  1'b0,   1'b0,    2'b01,       
 ins_execution_t INS_MASK_K = '{OP_MASK_K,  1'b1,  1'b0,   1'b0,    2'b01,       2'b00,  ALU_OP_MASK};
 ins_execution_t INS_TC_K   = '{OP_TC_K,    1'b0,  1'b1,   1'b0,    2'b00,       2'b10,  ALU_OP_NOP};
 ins_execution_t INS_TCF_F  = '{OP_GROUP_1, 1'b0,  1'b0,   1'b0,    2'b00,       2'b10,  ALU_OP_NOP};
-ins_execution_t INS_BZF_F  = '{OP_GROUP_B, 1'b0,  1'b0,   1'b0,    2'b00,       2'b00,  ALU_OP_NOP};
+//ins_execution_t INS_BZF_F  = '{OP_GROUP_B, 1'b0,  1'b0,   1'b0,    2'b00,       2'b00,  ALU_OP_NOP};
 ins_execution_t INS_INCR_E = '{OP_GROUP_2, 1'b0,  1'b0,   1'b1,    2'b01,       2'b00,  ALU_OP_INCR};
+ins_execution_t INS_ADS_E  = '{OP_GROUP_2, 1'b1,  1'b0,   1'b1,    2'b01,       2'b00,  ALU_OP_AD};
 
 /* ------ EXTRACODE INSTRUCTIONS ------*/
 // ins_execution_t INS_SU_E   = '{};
@@ -94,6 +95,12 @@ always_ff @(posedge clk, negedge rst) begin
         c_wagc_state <= n_wagc_state;
     end
 end
+
+// always @(posedge clk) begin
+//     if (rst && c_wagc_state == DECODE)
+//         $display("W-AGC DECODE -> IR=%05o effective_addr=%04o",
+//                  IR_in[14:0], effective_addr);
+// end
 
 logic [2:0] opcode;
 logic [1:0] QC;
@@ -119,8 +126,6 @@ always_comb begin
     RegWDataSrc     = 1'b0;
     case(opcode) // Opcode decoding
         OP_TC_K: begin // TCK
-            if(c_wagc_state == DECODE)
-                $display("W-AGC CTRL_UNIT -> DECODING TC_K");
             // Note: special cases of K = 3, 4, 6 are for interrupt handling
             // TC 6 == EXTEND instruction
             if(effective_addr == 12'o6) begin
@@ -130,8 +135,6 @@ always_comb begin
         end
         OP_GROUP_1: begin // CCS, TCF
             if(QC != 2'b00) begin // Basic instruction case
-                if(c_wagc_state == DECODE)
-                    $display("W-AGC CTRL_UNIT -> DECODING TCF_F");
                 // TCF
                 curr_ins = INS_TCF_F;
             end else begin
@@ -140,34 +143,27 @@ always_comb begin
             end
         end
         OP_GROUP_2: begin
+            effective_addr = {2'b00, IR_in[9:0]};
             if(QC == 2'b10) begin // INCR_E
-                if(c_wagc_state == DECODE)
-                    $display("W-AGC CTRL_UNIT -> DECODING INCR_E");
                 curr_ins = INS_INCR_E;
-                effective_addr = {2'b00, IR_in[9:0]};
+            end else if(QC == 2'b11) begin // ADS E
+                curr_ins = INS_ADS_E;
             end
         end
         OP_AD_K: begin
-            if(c_wagc_state == DECODE)
-                $display("W-AGC CTRL_UNIT -> DECODING AD_K");
             curr_ins = INS_AD_K;
         end
         OP_MASK_K: begin
-            if(c_wagc_state == DECODE)
-                $display("W-AGC CTRL_UNIT -> DECODING MASK_K");
             curr_ins = INS_MASK_K;
         end
-
-        OP_GROUP_B: begin
-            if(QC != 2'b00) begin // Basic instruction case
-                if(c_wagc_state == DECODE)
-                    $display("W-AGC CTRL_UNIT -> DECODING BZF_F");
-                // BZF
-                curr_ins = INS_BZF_F;
-            end else begin // Extracode
-                // DV
-            end
-        end
+        // OP_GROUP_B: begin
+        //     if(QC != 2'b00) begin // Basic instruction case
+        //         // BZF
+        //         curr_ins = INS_BZF_F;
+        //     end else begin // Extracode
+        //         // DV
+        //     end
+        // end
         default: begin
             $display("DECODE -> ERROR, INSTRUCTION NOT RECOGNIZED");
             curr_ins = '{3'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 5'b0}; // To prevent latches
